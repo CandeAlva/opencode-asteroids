@@ -88,6 +88,14 @@ const SKINS = [
     flame: 'rgba(255, 120, 255, 0.85)',
     shape: [[16, 0], [8, -8], [-6, -10], [-12, 0], [-6, 10], [8, 8]],
   },
+  {
+    name:  'VIOLETA',
+    color: '#c77dff',
+    flame: 'rgba(170, 90, 255, 0.85)',
+    shape: [[20, 0], [-12, -9], [-7, 0], [-12, 9]],
+    scale: 2,
+    scoreMultiplier: 2,
+  },
 ];
 
 function traceShape(shape) {
@@ -175,8 +183,8 @@ class Asteroid {
 
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
-  constructor() {
-    this.skin = 0;
+  constructor(skin = 0) {
+    this.skin = skin;
     this.reset();
   }
 
@@ -186,7 +194,6 @@ class Ship {
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -194,6 +201,13 @@ class Ship {
     this.shieldTimer   = 0;
     this.tripleTimer   = 0;
     this.dead          = false;
+    this.applySkin();
+  }
+
+  applySkin() {
+    const skin = SKINS[this.skin];
+    this.radius          = 12 * (skin.scale || 1);
+    this.scoreMultiplier = skin.scoreMultiplier || 1;
   }
 
   update(dt) {
@@ -227,7 +241,7 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const NOSE = 21 * (SKINS[this.skin].scale || 1);
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
     if (this.tripleTimer <= 0) return [new Bullet(ox, oy, this.angle)];
@@ -250,6 +264,8 @@ class Ship {
 
     ctx.rotate(this.angle);
     const skin = SKINS[this.skin];
+    const scale = skin.scale || 1;
+    ctx.scale(scale, scale);
     ctx.strokeStyle = skin.color;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
@@ -517,8 +533,7 @@ function spawnShootingStar() {
 
 function initGame() {
   const prevSkin = ship ? ship.skin : 0;
-  ship          = new Ship();
-  ship.skin     = prevSkin;
+  ship          = new Ship(prevSkin);
   bullets       = [];
   asteroids     = [];
   particles     = [];
@@ -550,6 +565,7 @@ function explode(x, y, count = 8) {
 
 function cycleSkin() {
   ship.skin = (ship.skin + 1) % SKINS.length;
+  ship.applySkin();
   skinToastTimer = 2;
 }
 
@@ -627,7 +643,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += POINTS[a.size] * ship.scoreMultiplier;
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
         if (Math.random() < POWERUP_DROP_CHANCE) {
@@ -646,7 +662,7 @@ function update(dt) {
       if (!s.dead && !b.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += SHOOTING_STAR_POINTS;
+        score += SHOOTING_STAR_POINTS * ship.scoreMultiplier;
         explode(s.x, s.y, 10);
       }
     }
@@ -738,10 +754,12 @@ function drawHUD() {
 
   if (skinToastTimer > 0) {
     const alpha = Math.min(1, skinToastTimer / 0.4);
+    const skin  = SKINS[ship.skin];
+    const label = skin.scoreMultiplier ? `${skin.name}  x${skin.scoreMultiplier} PUNTOS` : skin.name;
     ctx.textAlign = 'center';
     ctx.font      = '13px monospace';
     ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
-    ctx.fillText(`SKIN: ${SKINS[ship.skin].name}`, W / 2, 48);
+    ctx.fillText(`SKIN: ${label}`, W / 2, 48);
   }
 
   let barY = 36;
